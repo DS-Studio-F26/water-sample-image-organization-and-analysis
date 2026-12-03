@@ -1,5 +1,6 @@
 # Public, read-only image server for the Water Sample Image Catalog.
 # Serves objects from the R2 bucket; it never writes to it.
+# Also pings Supabase on a schedule so the free project isn't paused (below).
 #
 # Local test (from ProjectCode/worker):  npx wrangler dev
 #   uses a local, empty R2 simulation in .wrangler/ -- see README "Hosting (Plan A)"
@@ -12,3 +13,16 @@ workers_dev = true
 [[r2_buckets]]
 binding = "IMAGES"
 bucket_name = "water-sample-images"
+
+# Keep-alive: Supabase pauses a free project after about 7 days without
+# database activity. Every third day at 12:00 UTC the Worker calls the
+# keep_alive() function (supabase/migrations/008_keep_alive.sql). Cron
+# triggers are free. Test locally: npx wrangler dev --test-scheduled, then open
+# http://localhost:8787/__scheduled
+[triggers]
+crons = ["0 12 */3 * *"]
+
+# Public values, the same ones as ProjectCode/config.js (safe to commit).
+[vars]
+SUPABASE_URL = "https://gchpxdizablwgijbgzhc.supabase.co"
+SUPABASE_ANON_KEY = "sb_publishable_oYUQAEe2o6_Z9w7wzoyLqg_c5_cdNd8"

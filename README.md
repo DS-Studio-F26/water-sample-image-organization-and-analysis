@@ -121,7 +121,9 @@ flowchart LR
   Owner role and role requests; `005_label_options.sql` adds the shared label list
   and `006_blind_review.sql` blind review (see [Labeling](#labeling));
   `007_members_only.sql` makes the catalog members only, adds `labeler_names()`
-  and invites (see [Members only and invites](#members-only-and-invites)).
+  and invites (see [Members only and invites](#members-only-and-invites));
+  `008_keep_alive.sql` adds `keep_alive()`, the one function a signed-out
+  request may call, so the image Worker can keep the free project awake.
   Security lives in the database (Row-Level Security and SQL functions), not in
   the page:
   - only labelers, admins and the Owner can read folders, images, the QA log,
@@ -444,7 +446,7 @@ and image Worker.
 | Service | Free limit | This project |
 |---|---|---|
 | Supabase database | 500 MB | about 348 MB with the FlowCam images and measurements (the import scripts refuse to go past 450 MB; Postgres reuses space freed by removed rows rather than shrinking the file) |
-| Supabase activity | Pauses after about 7 days with no requests | See below |
+| Supabase activity | Pauses after about 7 days with no database activity | The image Worker calls `keep_alive()` every third day (cron in `worker/wrangler.toml`); see below |
 | Supabase sign-in emails | Built-in sender allows only a few emails per hour | Fine for a handful of users; add custom SMTP for more |
 | Cloudflare R2 storage | 10 GB | 4.17 GB of images (3.65 GB city export, 0.52 GB FlowCam), plus 0.14 GB of measurement filter files |
 | R2 writes (Class A) | 1M per month | The first full upload used about 512K; later runs only upload new images |
@@ -454,7 +456,10 @@ and image Worker.
 
 **If Supabase is paused**, the dashboard shows "Couldn't load the catalog
 data". Sign in to supabase.com as the project account, open the project and
-click **Restore project**. It takes a few minutes and keeps all data. Don't
+click **Restore project**. It takes a few minutes and keeps all data. The
+Worker's keep-alive should stop this from happening; if it pauses anyway,
+check the Worker's **Cron Events** in Cloudflare for failed runs (a failed
+call to Supabase fails the run). Don't
 leave it paused for months: Supabase keeps paused free projects restorable
 for a limited time only.
 

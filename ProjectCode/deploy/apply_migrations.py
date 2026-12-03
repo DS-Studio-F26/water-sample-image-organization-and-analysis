@@ -167,6 +167,9 @@ def verify(conn: psycopg.Connection) -> bool:
     for fn in ROLE_FUNCTIONS:
         check(f"anon cannot execute {fn}",
               not priv("select has_function_privilege('anon', %s, 'execute')", f"public.{fn}"))
+    # 008: the one function anon may call, so the Worker's ping keeps the project awake.
+    check("anon can execute keep_alive (008)",
+          priv("select has_function_privilege('anon', 'public.keep_alive()', 'execute')"))
 
     # 0 until the project account's first confirmed sign-in; never more than 1.
     owners = conn.execute("select count(*) from public.profiles where role = 'owner'").fetchone()[0]

@@ -8,6 +8,9 @@
  *   Range: bytes=...    a single byte range -> 206 Partial Content
  *   OPTIONS             CORS preflight
  *   anything else       405 -- this Worker never writes to the bucket
+ *
+ * On a schedule (wrangler.toml [triggers]) it also calls Supabase's
+ * keep_alive() so the free project isn't paused after a quiet week.
  */
 
 const ALLOWED_METHODS = 'GET, HEAD, OPTIONS';
@@ -35,7 +38,29 @@ export default {
       return text(500, 'Internal error');
     }
   },
+
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(keepAlive(env));
+  },
 };
+
+// One cheap query through the Supabase REST API counts as activity.
+// A failure throws, so the run shows as failed in the Worker's Cron Events.
+async function keepAlive(env) {
+  const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/keep_alive`, {
+    method: 'POST',
+    headers: {
+      apikey: env.SUPABASE_ANON_KEY,
+      'Content-Type': 'application/json',
+    },
+    body: '{}',
+  });
+  const body = await response.text();
+  if (!response.ok) {
+    throw new Error(`Supabase keep-alive failed: ${response.status} ${body.slice(0, 200)}`);
+  }
+  console.log(`Supabase keep-alive ok: ${body}`);
+}
 
 async function handle(request, env) {
   const { method } = request;
